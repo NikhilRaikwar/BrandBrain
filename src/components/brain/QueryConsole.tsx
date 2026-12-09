@@ -9,6 +9,7 @@ type Message = {
   role: "user" | "brain";
   content: string;
   sources?: string[];
+  meta?: string;
 };
 
 type QueryConsoleProps = {
@@ -19,6 +20,7 @@ type QueryConsoleProps = {
   documentCount: number;
   readOnly?: boolean;
   hasBrain?: boolean;
+  endpoint?: string;
 };
 
 export function QueryConsole({
@@ -29,6 +31,7 @@ export function QueryConsole({
   documentCount,
   readOnly = false,
   hasBrain = true,
+  endpoint = "/api/query",
 }: QueryConsoleProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [question, setQuestion] = useState("");
@@ -58,7 +61,7 @@ export function QueryConsole({
 
     try {
       const body = shareToken ? { question: trimmed, shareToken } : { question: trimmed, brainId };
-      const response = await fetch("/api/query", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -70,7 +73,16 @@ export function QueryConsole({
         return;
       }
 
-      setMessages((current) => [...current, { role: "brain", content: payload.answer, sources: payload.sources ?? [] }]);
+      const meta = [payload.retrieval_mode, payload.answer_mode].filter(Boolean).join(" · ");
+      setMessages((current) => [
+        ...current,
+        {
+          role: "brain",
+          content: payload.answer,
+          sources: payload.sources ?? [],
+          meta: meta || undefined,
+        },
+      ]);
     } catch {
       toast.error("Query failed");
     } finally {
@@ -131,6 +143,9 @@ export function QueryConsole({
                 >
                   <div className={message.role === "user" ? "msg msg-user" : "msg msg-brain"}>
                     <p className="whitespace-pre-wrap">{message.content}</p>
+                    {message.role === "brain" && message.meta ? (
+                      <p className="mt-2 text-[11px] uppercase tracking-[0.08em] text-[var(--ink4)]">{message.meta}</p>
+                    ) : null}
                     {message.role === "brain" && (message.sources?.length ?? 0) > 0 ? (
                       <div className="msg-sources">
                         {message.sources?.map((source) => (
@@ -215,7 +230,8 @@ export function QueryConsole({
             Last query
           </div>
           <div className="text-sm text-[var(--ink3)]">
-            {hasBrain ? "Ask a question to start tracking answers." : "No brain yet."}
+            {messages.filter((message) => message.role === "user").at(-1)?.content ??
+              (hasBrain ? "Ask a question to start tracking answers." : "No brain yet.")}
           </div>
         </div>
       </div>
