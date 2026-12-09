@@ -6,7 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "eval": "tsx evals/retrieval/run.ts",
+    "eval:answers": "tsx evals/answers/run.ts",
+    "eval:embed": "tsx evals/retrieval/embed.ts",
+    "eval:live": "tsx evals/retrieval/live.ts",
+    "demo": "tsx evals/demo.ts",
+    "backfill:embeddings": "tsx scripts/backfill-embeddings.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
@@ -20,15 +28,19 @@
     "react-dom": "^18.3.1",
     "recharts": "^2.13.3",
     "sonner": "^1.7.4",
-    "tailwind-merge": "^2.5.4"
+    "tailwind-merge": "^2.5.4",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
-    "typescript": "^5.7.2"
+    "tsx": "^4.23.15",
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
   }
 }

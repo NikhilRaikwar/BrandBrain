@@ -1,41 +1,27 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import { getCurrentUser, getUserBrainIds, buildKnowledgeContext } from "@/lib/brain";
+import { loadConfig } from "@/lib/config";
+import { getChatModel } from "@/lib/llm";
 import { OGILVY_SCORER_PROMPT } from "@/lib/ogilvy-prompt";
 import { estimateCostUsd } from "@/lib/pricing";
-import { getOpenRouter, OPENROUTER_MODEL } from "@/lib/openai";
+import { ogilvyScoreSchema } from "@/lib/schemas";
 
 export const dynamic = "force-dynamic";
 
-function safeParseJson(value: string) {
-  try {
-    return JSON.parse(value);
-  } catch {
-    const match = value.match(/\{[\s\S]*\}/);
-    if (match) return JSON.parse(match[0]);
-    throw new Error("Invalid JSON returned by model");
-  }
-}
-
 async function scoreCopy(context: string, copy: string) {
-  const openrouter = getOpenRouter();
-  const completion = await openrouter.chat.completions.create({
-    model: OPENROUTER_MODEL,
-    response_format: { type: "json_object" },
-    messages: [
-      { role: "system", content: OGILVY_SCORER_PROMPT },
-      {
-        role: "user",
-        content: `AGENCY PAST CAMPAIGNS FOR CONTEXT:\n${context}\n\nNEW COPY TO SCORE:\n${copy}`,
-      },
-    ],
+  const config = loadConfig();
+  const completion = await getChatModel(config).completeObject(ogilvyScoreSchema, {
+    system: OGILVY_SCORER_PROMPT,
+    user: `AGENCY PAST CAMPAIGNS FOR CONTEXT:\n${context}\n\nNEW COPY TO SCORE:\n${copy}`,
+    maxTokens: 1800,
   });
-
-  const content = completion.choices[0]?.message?.content ?? "{}";
-  const parsed = safeParseJson(content);
   return {
-    parsed,
-    usage: completion.usage ?? { prompt_tokens: 0, completion_tokens: 0 },
+    parsed: completion.object,
+    usage: {
+      prompt_tokens: completion.usage.promptTokens,
+      completion_tokens: completion.usage.completionTokens,
+    },
   };
 }
 
@@ -96,7 +82,11 @@ export async function POST(request: Request) {
       (firstPass.usage.prompt_tokens ?? 0) + (secondPass.usage.prompt_tokens ?? 0);
     const completionTokens =
       (firstPass.usage.completion_tokens ?? 0) + (secondPass.usage.completion_tokens ?? 0);
-    const costUsd = estimateCostUsd(promptTokens, completionTokens);
+    const config = loadConfig();
+    const costUsd = estimateCostUsd(promptTokens, completionTokens, {
+      inputPerMillion: config.inputCostPerMillion,
+      outputPerMillion: config.outputCostPerMillion,
+    });
 
     const result = {
       overall_score: scoreBefore,

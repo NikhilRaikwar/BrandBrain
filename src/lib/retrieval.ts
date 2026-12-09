@@ -1,184 +1,132 @@
-import { embedTexts } from "./embeddings";
 import { SupabaseClient } from "@supabase/supabase-js";
+import {
+  FINAL_LIMIT,
+  PRODUCTION_RETRIEVAL_MODE,
+  VECTOR_CANDIDATES,
+} from "./fusion-weights";
+import { getEmbeddingModel } from "./llm";
+import { logEvent } from "./log";
+import { rankCards, type RankableCard, type RankMode, type ScoredCard } from "./rank";
 
-export interface RetrievedCard {
-  id: string;
-  concept: string;
-  summary: string;
-  client_name: string;
-  tags?: string[] | null;
-  source_id?: string | null;
-  similarity?: number;
-  score?: number;
-}
+export type { RankableCard, RankMode, ScoredCard };
+export type RetrievedCard = ScoredCard;
 
-const STOP_WORDS = new Set([
-  "what", "when", "where", "why", "how", "the", "and", "for", "with",
-  "this", "that", "from", "into", "about", "your", "what's", "whats",
-  "is", "are", "was", "were"
-]);
+export type RetrievalMode = RankMode | "abstain";
 
-export function extractTokens(question: string): string[] {
-  return Array.from(
-    new Set(
-      (question.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(
-        (token) => token.length > 2 && !STOP_WORDS.has(token)
-      )
-    )
-  );
-}
-
-export function keywordFilter<T extends { concept: string; summary: string; client_name: string; tags?: string[] | null }>(
-  cards: T[],
-  question: string
-): T[] {
-  const tokens = extractTokens(question);
-
-  if (tokens.length === 0) {
-    return cards;
-  }
-
-  return cards.filter((card) => {
-    const haystack = [
-      card.concept,
-      card.summary,
-      card.client_name,
-      ...(card.tags ?? []),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return tokens.some((token) => haystack.includes(token));
-  });
-}
-
-export function reciprocalRankFusion(
-  vectorHits: RetrievedCard[],
-  kwHits: RetrievedCard[],
-  k = 60
-): RetrievedCard[] {
-  const scoreMap = new Map<string, { card: RetrievedCard; score: number }>();
-
-  vectorHits.forEach((card, index) => {
-    const rank = index + 1;
-    const current = scoreMap.get(card.id);
-    const scoreAdd = 1 / (k + rank);
-    if (current) {
-      current.score += scoreAdd;
-      if (card.similarity !== undefined) {
-        current.card.similarity = card.similarity;
-      }
-    } else {
-      scoreMap.set(card.id, { card: { ...card }, score: scoreAdd });
-    }
-  });
-
-  kwHits.forEach((card, index) => {
-    const rank = index + 1;
-    const current = scoreMap.get(card.id);
-    const scoreAdd = 1 / (k + rank);
-    if (current) {
-      current.score += scoreAdd;
-    } else {
-      scoreMap.set(card.id, { card: { ...card }, score: scoreAdd });
-    }
-  });
-
-  const sorted = Array.from(scoreMap.values())
-    .sort((a, b) => b.score - a.score)
-    .map((item) => ({
-      ...item.card,
-      score: item.score,
-    }));
-
-  return sorted;
+export interface RetrievalBackend {
+  listCards(brainId: string): Promise<RankableCard[]>;
+  embedQuery(text: string): Promise<number[] | null>;
+  vectorSearch(
+    brainId: string,
+    embedding: number[],
+    limit: number
+  ): Promise<Array<RankableCard & { similarity: number }>>;
 }
 
 export async function retrieveCards(
-  supabase: SupabaseClient,
+  backend: RetrievalBackend,
   brainId: string,
   question: string,
   options: {
     limit?: number;
+    mode?: RankMode;
     minSimilarity?: number;
-    baselineOnly?: boolean;
+    allowDegrade?: boolean;
   } = {}
 ): Promise<{
   cards: RetrievedCard[];
-  retrievalMode: "hybrid" | "keyword" | "abstain";
+  retrievalMode: RetrievalMode;
+  degraded: boolean;
   latencyMs: number;
+  embedAttempted: boolean;
 }> {
-  const t0 = Date.now();
-  const limit = options.limit ?? 8;
-  const minSimilarity = options.minSimilarity ?? 0.25;
+  const started = Date.now();
+  const requested = options.mode ?? PRODUCTION_RETRIEVAL_MODE;
+  const allowDegrade = options.allowDegrade ?? true;
+  const cards = await backend.listCards(brainId);
 
-  if (options.baselineOnly) {
-    const { data: allCards } = await supabase
-      .from("knowledge_cards")
-      .select("id, concept, summary, client_name, tags, source_id")
-      .eq("brain_id", brainId)
-      .order("created_at", { ascending: false })
-      .limit(100);
+  let vectorHits: Array<RankableCard & { similarity: number }> = [];
+  let embedAttempted = false;
+  let vectorFailed = false;
 
-    const kwHits = keywordFilter(allCards ?? [], question);
-    const latencyMs = Date.now() - t0;
-    const cards = kwHits.slice(0, limit);
-
-    return {
-      cards,
-      retrievalMode: cards.length === 0 ? "abstain" : "keyword",
-      latencyMs,
-    };
-  }
-
-  // Embed question
-  let vectorHits: RetrievedCard[] = [];
-  try {
-    const qEmbs = await embedTexts([question]);
-    if (qEmbs.length > 0 && qEmbs[0].length > 0) {
-      const { data: rpcHits, error } = await supabase.rpc("match_cards", {
-        p_brain_id: brainId,
-        p_embedding: qEmbs[0],
-        p_limit: 20,
-      });
-
-      if (!error && rpcHits) {
-        vectorHits = (rpcHits as RetrievedCard[]).filter(
-          (hit) => hit.similarity === undefined || hit.similarity >= minSimilarity
-        );
-      } else if (error) {
-        console.warn("match_cards RPC error, falling back to keyword:", error);
+  if (requested !== "bm25") {
+    try {
+      const embedding = await backend.embedQuery(question);
+      if (embedding && embedding.length > 0) {
+        embedAttempted = true;
+        vectorHits = await backend.vectorSearch(brainId, embedding, VECTOR_CANDIDATES);
+        if (options.minSimilarity !== undefined) {
+          vectorHits = vectorHits.filter((hit) => hit.similarity >= (options.minSimilarity as number));
+        }
       }
+    } catch (error) {
+      vectorFailed = true;
+      embedAttempted = true;
+      logEvent("warn", "retrieval.vector_degraded", {
+        brainId,
+        message: error instanceof Error ? error.message : "vector search failed",
+      });
+      if (!allowDegrade || requested === "vector") throw error;
     }
-  } catch (err) {
-    console.warn("Embedding generation error in retrieval, fallback to keyword:", err);
   }
 
-  // Fetch up to 100 cards for keyword matching
-  const { data: allCards } = await supabase
-    .from("knowledge_cards")
-    .select("id, concept, summary, client_name, tags, source_id")
-    .eq("brain_id", brainId)
-    .order("created_at", { ascending: false })
-    .limit(100);
+  const ranked = rankCards({
+    cards,
+    question,
+    mode: vectorFailed ? "bm25" : requested,
+    vectorHits,
+    limit: options.limit ?? FINAL_LIMIT,
+  });
 
-  const kwHits = keywordFilter(allCards ?? [], question);
-
-  // Fuse with RRF
-  const fused = reciprocalRankFusion(vectorHits, kwHits, 60);
-  const topCards = fused.slice(0, limit);
-  const latencyMs = Date.now() - t0;
-
-  if (topCards.length === 0) {
-    return {
-      cards: [],
-      retrievalMode: "abstain",
+  const latencyMs = Date.now() - started;
+  if (vectorFailed || ranked.degraded) {
+    logEvent("warn", "retrieval.degraded", {
+      brainId,
+      requested,
+      mode: ranked.mode,
       latencyMs,
-    };
+    });
   }
 
   return {
-    cards: topCards,
-    retrievalMode: "hybrid",
+    cards: ranked.cards,
+    retrievalMode: ranked.mode,
+    degraded: vectorFailed || ranked.degraded,
     latencyMs,
+    embedAttempted,
+  };
+}
+
+export function createSupabaseRetrievalBackend(supabase: SupabaseClient): RetrievalBackend {
+  return {
+    async listCards(brainId: string) {
+      const pageSize = 1000;
+      const rows: RankableCard[] = [];
+      for (let from = 0; ; from += pageSize) {
+        const { data, error } = await supabase
+          .from("knowledge_cards")
+          .select("id, concept, summary, client_name, tags, source_id")
+          .eq("brain_id", brainId)
+          .order("id", { ascending: true })
+          .range(from, from + pageSize - 1);
+        if (error) throw new Error(error.message);
+        rows.push(...((data ?? []) as RankableCard[]));
+        if (!data || data.length < pageSize) break;
+      }
+      return rows;
+    },
+    async embedQuery(text: string) {
+      const [vector] = await getEmbeddingModel().embed([text.slice(0, 8000)]);
+      return vector ?? null;
+    },
+    async vectorSearch(brainId: string, embedding: number[], limit: number) {
+      const { data, error } = await supabase.rpc("match_cards", {
+        p_brain_id: brainId,
+        p_embedding: embedding,
+        p_limit: limit,
+      });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as Array<RankableCard & { similarity: number }>;
+    },
   };
 }
