@@ -23,6 +23,9 @@ export default function HomePage() {
             <a href="#how-it-works" className="nav-link">
               How it works
             </a>
+            <Link href="/demo" className="nav-link">
+              Seed demo
+            </Link>
             <Link href="/login" className="nav-link">
               Sign in
             </Link>

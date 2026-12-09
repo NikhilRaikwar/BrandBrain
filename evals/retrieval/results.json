@@ -1,0 +1,458 @@
+{
+  "protocol": {
+    "corpus": "evals/retrieval/corpus.json",
+    "questions": "evals/retrieval/golden.jsonl",
+    "embedding_model": "Xenova/all-MiniLM-L6-v2",
+    "embedding_dimensions": 384,
+    "note": "Offline vector scores use committed MiniLM embeddings. Production uses text-embedding-3-small at 1536 dimensions and was not measured here.",
+    "ranking_depth": 8,
+    "abstain_gate": "Fit on the train split only: abstain when top score <= T. Maximize abstention accuracy, then gated Recall@5. Ties keep the smaller gate.",
+    "legacy": "Unranked any-token filter in input order. No score gate.",
+    "selection": "Choose among bm25, vector, hybrid, linear, and rerank on train MRR with no gate, requiring train Recall@5 within 0.02 of the best. Ties prefer hybrid, bm25, vector, linear, rerank. Test numbers are not used to choose."
+  },
+  "counts": {
+    "cards": 72,
+    "queries": 64,
+    "train": 32,
+    "test": 32
+  },
+  "thresholds": {
+    "legacy_filter": null,
+    "bm25": 3.9581978942942313,
+    "vector": 0.20060972274759248,
+    "hybrid": 0.030679156908665108,
+    "linear": 0.8791780380761793,
+    "rerank": 0.76
+  },
+  "train_gated": {
+    "legacy_filter": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.407407,
+      "mrr": 0.170062,
+      "ndcg_at_5": 0.220056,
+      "precision_at_5": 0.088889,
+      "abstention_accuracy": 0.84375
+    },
+    "bm25": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.925926,
+      "mrr": 0.882407,
+      "ndcg_at_5": 0.884005,
+      "precision_at_5": 0.207407,
+      "abstention_accuracy": 0.96875
+    },
+    "vector": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.962963,
+      "mrr": 0.919753,
+      "ndcg_at_5": 0.930775,
+      "precision_at_5": 0.214815,
+      "abstention_accuracy": 0.90625
+    },
+    "hybrid": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 1,
+      "mrr": 0.908642,
+      "ndcg_at_5": 0.931434,
+      "precision_at_5": 0.222222,
+      "abstention_accuracy": 0.90625
+    },
+    "linear": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.962963,
+      "mrr": 0.877778,
+      "ndcg_at_5": 0.899246,
+      "precision_at_5": 0.214815,
+      "abstention_accuracy": 0.90625
+    },
+    "rerank": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.888889,
+      "mrr": 0.856481,
+      "ndcg_at_5": 0.853728,
+      "precision_at_5": 0.2,
+      "abstention_accuracy": 0.9375
+    }
+  },
+  "train_ungated": {
+    "legacy_filter": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.407407,
+      "mrr": 0.170062,
+      "ndcg_at_5": 0.220056,
+      "precision_at_5": 0.088889,
+      "abstention_accuracy": 0.84375
+    },
+    "bm25": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.925926,
+      "mrr": 0.882407,
+      "ndcg_at_5": 0.884005,
+      "precision_at_5": 0.207407,
+      "abstention_accuracy": 0.875
+    },
+    "vector": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.962963,
+      "mrr": 0.919753,
+      "ndcg_at_5": 0.930775,
+      "precision_at_5": 0.214815,
+      "abstention_accuracy": 0.84375
+    },
+    "hybrid": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 1,
+      "mrr": 0.908642,
+      "ndcg_at_5": 0.931434,
+      "precision_at_5": 0.222222,
+      "abstention_accuracy": 0.84375
+    },
+    "linear": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 1,
+      "mrr": 0.896296,
+      "ndcg_at_5": 0.922614,
+      "precision_at_5": 0.222222,
+      "abstention_accuracy": 0.84375
+    },
+    "rerank": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.925926,
+      "mrr": 0.893519,
+      "ndcg_at_5": 0.890765,
+      "precision_at_5": 0.207407,
+      "abstention_accuracy": 0.84375
+    }
+  },
+  "test_gated": {
+    "legacy_filter": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.37037,
+      "mrr": 0.217416,
+      "ndcg_at_5": 0.234641,
+      "precision_at_5": 0.081481,
+      "abstention_accuracy": 0.84375
+    },
+    "bm25": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.981481,
+      "mrr": 0.95679,
+      "ndcg_at_5": 0.953484,
+      "precision_at_5": 0.214815,
+      "abstention_accuracy": 0.9375
+    },
+    "vector": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 1,
+      "mrr": 0.962963,
+      "ndcg_at_5": 0.967119,
+      "precision_at_5": 0.222222,
+      "abstention_accuracy": 0.875
+    },
+    "hybrid": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.981481,
+      "mrr": 0.981481,
+      "ndcg_at_5": 0.972003,
+      "precision_at_5": 0.214815,
+      "abstention_accuracy": 0.90625
+    },
+    "linear": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 1,
+      "mrr": 0.95679,
+      "ndcg_at_5": 0.962269,
+      "precision_at_5": 0.222222,
+      "abstention_accuracy": 0.9375
+    },
+    "rerank": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.981481,
+      "mrr": 0.95679,
+      "ndcg_at_5": 0.953484,
+      "precision_at_5": 0.214815,
+      "abstention_accuracy": 0.90625
+    }
+  },
+  "test_ungated": {
+    "legacy_filter": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.37037,
+      "mrr": 0.217416,
+      "ndcg_at_5": 0.234641,
+      "precision_at_5": 0.081481,
+      "abstention_accuracy": 0.84375
+    },
+    "bm25": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.981481,
+      "mrr": 0.95679,
+      "ndcg_at_5": 0.953484,
+      "precision_at_5": 0.214815,
+      "abstention_accuracy": 0.875
+    },
+    "vector": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 1,
+      "mrr": 0.962963,
+      "ndcg_at_5": 0.967119,
+      "precision_at_5": 0.222222,
+      "abstention_accuracy": 0.84375
+    },
+    "hybrid": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.981481,
+      "mrr": 0.981481,
+      "ndcg_at_5": 0.972003,
+      "precision_at_5": 0.214815,
+      "abstention_accuracy": 0.84375
+    },
+    "linear": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 1,
+      "mrr": 0.95679,
+      "ndcg_at_5": 0.962269,
+      "precision_at_5": 0.222222,
+      "abstention_accuracy": 0.84375
+    },
+    "rerank": {
+      "queries": 32,
+      "graded": 27,
+      "recall_at_5": 0.981481,
+      "mrr": 0.95679,
+      "ndcg_at_5": 0.953484,
+      "precision_at_5": 0.214815,
+      "abstention_accuracy": 0.84375
+    }
+  },
+  "test_precision_at_5_ceiling": 0.222222,
+  "test_gated_by_category": {
+    "legacy_filter": {
+      "abstain_far": {
+        "queries": 2,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 0
+      },
+      "abstain_near": {
+        "queries": 3,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 0
+      },
+      "lexical": {
+        "queries": 6,
+        "graded": 6,
+        "recall_at_5": 0.5,
+        "abstention_accuracy": 1
+      },
+      "multi": {
+        "queries": 3,
+        "graded": 3,
+        "recall_at_5": 0.333333,
+        "abstention_accuracy": 1
+      },
+      "semantic": {
+        "queries": 18,
+        "graded": 18,
+        "recall_at_5": 0.333333,
+        "abstention_accuracy": 1
+      }
+    },
+    "bm25": {
+      "abstain_far": {
+        "queries": 2,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 1
+      },
+      "abstain_near": {
+        "queries": 3,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 0.333333
+      },
+      "lexical": {
+        "queries": 6,
+        "graded": 6,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      },
+      "multi": {
+        "queries": 3,
+        "graded": 3,
+        "recall_at_5": 0.833333,
+        "abstention_accuracy": 1
+      },
+      "semantic": {
+        "queries": 18,
+        "graded": 18,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      }
+    },
+    "vector": {
+      "abstain_far": {
+        "queries": 2,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 0.5
+      },
+      "abstain_near": {
+        "queries": 3,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 0
+      },
+      "lexical": {
+        "queries": 6,
+        "graded": 6,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      },
+      "multi": {
+        "queries": 3,
+        "graded": 3,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      },
+      "semantic": {
+        "queries": 18,
+        "graded": 18,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      }
+    },
+    "hybrid": {
+      "abstain_far": {
+        "queries": 2,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 1
+      },
+      "abstain_near": {
+        "queries": 3,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 0
+      },
+      "lexical": {
+        "queries": 6,
+        "graded": 6,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      },
+      "multi": {
+        "queries": 3,
+        "graded": 3,
+        "recall_at_5": 0.833333,
+        "abstention_accuracy": 1
+      },
+      "semantic": {
+        "queries": 18,
+        "graded": 18,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      }
+    },
+    "linear": {
+      "abstain_far": {
+        "queries": 2,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 1
+      },
+      "abstain_near": {
+        "queries": 3,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 0.333333
+      },
+      "lexical": {
+        "queries": 6,
+        "graded": 6,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      },
+      "multi": {
+        "queries": 3,
+        "graded": 3,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      },
+      "semantic": {
+        "queries": 18,
+        "graded": 18,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      }
+    },
+    "rerank": {
+      "abstain_far": {
+        "queries": 2,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 1
+      },
+      "abstain_near": {
+        "queries": 3,
+        "graded": 0,
+        "recall_at_5": null,
+        "abstention_accuracy": 0
+      },
+      "lexical": {
+        "queries": 6,
+        "graded": 6,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      },
+      "multi": {
+        "queries": 3,
+        "graded": 3,
+        "recall_at_5": 0.833333,
+        "abstention_accuracy": 1
+      },
+      "semantic": {
+        "queries": 18,
+        "graded": 18,
+        "recall_at_5": 1,
+        "abstention_accuracy": 1
+      }
+    }
+  },
+  "chosen_on_train": "hybrid",
+  "hybrid_test_misses": [
+    {
+      "id": "q-multi-05",
+      "category": "multi",
+      "top": [
+        "mira-price",
+        "northline-price",
+        "lumen-p5-price"
+      ]
+    }
+  ]
+}
